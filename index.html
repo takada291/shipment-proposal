@@ -1,0 +1,2475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>出荷提案</title>
+  <meta name="description" content="伐採前の立木調査データから出材見込み・径級分布を自動試算し、川下向けの事前出荷提案書を作成できる無料Webアプリです。">
+
+  <!-- GA4 Tracking Code (林業アプリ共通) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-WXBP6CPKLP"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-WXBP6CPKLP');
+  </script>
+
+  <style>
+    :root {
+      --primary: #1b5e20;
+      --primary-mid: #2e7d32;
+      --primary-light: #e8f5e9;
+      --accent: #1976d2;
+      --accent-dark: #1565c0;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --bg: #f1f5f3;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #d5dfd9;
+      --radius: 10px;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%);
+      color: #fff;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    }
+
+    .header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-ver {
+      font-size: 0.74rem;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: #c8e6c9;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-h {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-h:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* メイン2カラム */
+    .workspace {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* 左：入力パネル */
+    .input-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-title {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--primary-light);
+      padding-bottom: 5px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .form-grid.full {
+      grid-template-columns: 1fr;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .field.span2 {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--primary-mid);
+      box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.14);
+    }
+
+    .field textarea {
+      resize: vertical;
+      min-height: 54px;
+    }
+
+    .hint-small {
+      font-size: 0.71rem;
+      color: var(--muted);
+    }
+
+    /* チェックボックスバッジ選択 */
+    .check-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .check-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-pill input {
+      margin: 0;
+      accent-color: var(--primary-mid);
+    }
+
+    /* 樹種ブロック */
+    .species-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .species-card {
+      background: #f9fbf9;
+      border: 1.5px solid #c5dcc8;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .species-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .species-head select {
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1.5px solid #81c784;
+      background: #fff;
+      font-size: 0.85rem;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: #e2ede4;
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--primary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--primary-mid);
+      color: #fff;
+    }
+
+    .btn-remove-sp {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .slider-row {
+      margin-top: 8px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 7px 9px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary-mid);
+      margin: 2px 0;
+    }
+
+    /* 径級別テーブル入力 */
+    .dbh-table-wrap {
+      margin-top: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    .dbh-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    .dbh-table th,
+    .dbh-table td {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 4px 6px;
+      text-align: center;
+    }
+
+    .dbh-table th {
+      background: #f1f5f9;
+      position: sticky;
+      top: 0;
+      font-weight: 700;
+    }
+
+    .dbh-table input {
+      width: 68px;
+      padding: 3px 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      text-align: right;
+      font-size: 0.8rem;
+    }
+
+    .btn-add-sp {
+      width: 100%;
+      margin-top: 8px;
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1.5px dashed var(--primary-mid);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-add-sp:hover {
+      background: #d7ebd9;
+    }
+
+    /* 写真入力 */
+    .photo-input-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .photo-item-edit {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px;
+    }
+
+    .photo-item-edit img {
+      width: 54px;
+      height: 42px;
+      object-fit: cover;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .photo-item-edit input {
+      flex: 1;
+      padding: 4px 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 0.78rem;
+    }
+
+    /* 右：プレビューペイン */
+    .preview-pane {
+      position: sticky;
+      top: 66px;
+    }
+
+    .preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .toolbar-left {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .toolbar-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-act {
+      border: none;
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: opacity 0.15s;
+    }
+
+    .btn-act:hover {
+      opacity: 0.9;
+    }
+
+    .btn-print {
+      background: var(--primary-mid);
+      color: #fff;
+    }
+
+    .btn-copy {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-csv {
+      background: #fff;
+      color: var(--primary);
+      border: 1.5px solid var(--primary-mid);
+    }
+
+    /* A4 提案書シート */
+    .sheet {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+      padding: 24px 28px;
+      color: #1e293b;
+    }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      border-bottom: 3px solid var(--primary);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    .sheet-title-block h2 {
+      margin: 0;
+      font-size: 1.38rem;
+      color: var(--primary);
+      letter-spacing: 0.04em;
+    }
+
+    .sheet-subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .sheet-to-from {
+      text-align: right;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    .sheet-to {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .sheet-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .sheet-badge {
+      background: #e8f5e9;
+      color: #1b5e20;
+      border: 1px solid #81c784;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .sheet-badge.custom {
+      background: #e3f2fd;
+      color: #0d47a1;
+      border-color: #90caf9;
+    }
+
+    /* 案件概要表 */
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+      margin-bottom: 14px;
+    }
+
+    .meta-table th,
+    .meta-table td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 8px;
+      text-align: left;
+    }
+
+    .meta-table th {
+      background: #f1f7f2;
+      color: #1b5e20;
+      font-weight: 700;
+      width: 16%;
+      white-space: nowrap;
+    }
+
+    .meta-table td {
+      width: 34%;
+    }
+
+    /* KPIサマリー */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kpi-box {
+      background: #f8faf9;
+      border: 1px solid #d5e3d8;
+      border-radius: 7px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .kpi-box.main {
+      background: #e8f5e9;
+      border-color: #81c784;
+    }
+
+    .kpi-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .kpi-val {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--primary);
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    .kpi-sub {
+      font-size: 0.68rem;
+      color: #475569;
+    }
+
+    /* 用途別積み上げバー */
+    .sheet-section {
+      margin-bottom: 14px;
+    }
+
+    .sheet-sec-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--primary);
+      border-left: 4px solid var(--primary-mid);
+      padding-left: 7px;
+      margin: 0 0 7px;
+    }
+
+    .stacked-bar {
+      display: flex;
+      height: 22px;
+      border-radius: 5px;
+      overflow: hidden;
+      background: #e2e8f0;
+      margin-bottom: 6px;
+    }
+
+    .stacked-seg {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.74rem;
+      margin-bottom: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* データテーブル */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    .data-table th,
+    .data-table td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 7px;
+      text-align: right;
+    }
+
+    .data-table th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .data-table td:first-child {
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .data-table tr.total-row {
+      background: #f1f7f2;
+      font-weight: 800;
+    }
+
+    /* 2段組（径級グラフ＋材長内訳） */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .chart-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      padding: 8px 10px;
+      background: #fcfdfc;
+    }
+
+    .chart-caption {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+
+    /* 社内試算ボックス */
+    .revenue-box {
+      background: var(--amber-bg);
+      border: 1px solid #fcd34d;
+      border-radius: 7px;
+      padding: 9px 11px;
+      margin-bottom: 14px;
+    }
+
+    .revenue-box .sheet-sec-title {
+      color: var(--amber);
+      border-left-color: #d97706;
+    }
+
+    /* 現場写真ギャラリー */
+    .sheet-photos {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .sheet-photo-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      overflow: hidden;
+      background: #fafafa;
+    }
+
+    .sheet-photo-card img {
+      width: 100%;
+      height: 112px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .sheet-photo-cap {
+      font-size: 0.7rem;
+      padding: 3px 6px;
+      color: #334155;
+      text-align: center;
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    /* カスタム相談・備考 */
+    .consult-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+
+    .sheet-footer {
+      margin-top: 12px;
+      padding-top: 7px;
+      border-top: 1px dotted #cbd5e1;
+      font-size: 0.68rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* トースト通知 */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* スマホ用のプレビュー移動ボタン */
+    .mobile-jump-btn {
+      display: none;
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      background: var(--primary-mid);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      z-index: 90;
+    }
+
+    /* レスポンシブ */
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .preview-pane {
+        position: static;
+      }
+      .mobile-jump-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .sheet {
+        padding: 14px;
+      }
+      .sheet-header {
+        flex-direction: column;
+      }
+      .sheet-to-from {
+        text-align: left;
+      }
+      .kpi-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .chart-grid {
+        grid-template-columns: 1fr;
+      }
+      .sheet-photos {
+        grid-template-columns: 1fr;
+      }
+      .meta-table th,
+      .meta-table td {
+        display: block;
+        width: 100%;
+      }
+      .meta-table th {
+        border-bottom: none;
+        padding-bottom: 2px;
+      }
+      .meta-table td {
+        padding-top: 2px;
+      }
+    }
+
+    /* A4印刷最適化 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+      body {
+        background: #fff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .app-header,
+      .input-pane,
+      .preview-toolbar,
+      .mobile-jump-btn,
+      .toast,
+      .no-print {
+        display: none !important;
+      }
+      .workspace {
+        display: block;
+        padding: 0;
+        max-width: none;
+      }
+      .preview-pane {
+        position: static;
+      }
+      .sheet {
+        border: none;
+        box-shadow: none;
+        padding: 0;
+        border-radius: 0;
+      }
+      .sheet-photo-card img {
+        height: 98px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <h1>🌲 出荷提案</h1>
+      <span class="brand-ver">v0.1</span>
+      <span class="brand-sub">川下向け 事前出荷提案書・出材予測ツール</span>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-h" id="btn-sample-conifer">📋 例：スギ主伐</button>
+      <button type="button" class="btn-h" id="btn-sample-mixed">🍂 例：針広混交</button>
+      <button type="button" class="btn-h" id="btn-reset-all">↺ 初期化</button>
+    </div>
+  </div>
+</header>
+
+<main class="workspace">
+
+  <!-- 左：手入力パネル -->
+  <section class="input-pane">
+
+    <!-- ① 案件・山林の基本情報 -->
+    <div class="panel-card">
+      <h2 class="panel-title">① 案件・山林の基本情報</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="in-to">提案先（宛先）</label>
+          <input type="text" id="in-to" placeholder="例：〇〇製材株式会社 御中">
+        </div>
+        <div class="field">
+          <label for="in-from">提案元（組合・事業体）</label>
+          <input type="text" id="in-from" placeholder="例：〇〇森林組合">
+        </div>
+        <div class="field span2">
+          <label for="in-site">現場名・林小班</label>
+          <input type="text" id="in-site" placeholder="例：〇〇市〇〇地区 15林班（スギ人工林）">
+        </div>
+        <div class="field">
+          <label for="in-work-type">施業区分</label>
+          <select id="in-work-type">
+            <option value="主伐（皆伐）">主伐（皆伐）</option>
+            <option value="間伐（搬出間伐）">間伐（搬出間伐）</option>
+            <option value="択伐・抜き伐り">択伐・抜き伐り</option>
+            <option value="広葉樹施業">広葉樹施業</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="in-period">搬出・出荷予定時期</label>
+          <input type="text" id="in-period" placeholder="例：2027年2月〜4月頃">
+        </div>
+        <div class="field span2">
+          <label for="in-access">土場・搬出条件</label>
+          <input type="text" id="in-access" placeholder="例：10tトラック進入可、工場直送相談可">
+        </div>
+        <div class="field span2">
+          <label>付加価値・事前相談ラベル（提案書に表示）</label>
+          <div class="check-group">
+            <label class="check-pill"><input type="checkbox" id="chk-legal"> 合法木材</label>
+            <label class="check-pill"><input type="checkbox" id="chk-cert"> 森林認証材</label>
+            <label class="check-pill"><input type="checkbox" id="chk-reforest"> 再造林予定</label>
+            <label class="check-pill"><input type="checkbox" id="chk-direct"> 工場直送可</label>
+            <label class="check-pill"><input type="checkbox" id="chk-custom"> 伐採前につき採材・仕分け相談可</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② 資源データの入力 -->
+    <div class="panel-card">
+      <h2 class="panel-title">
+        <span>② 紙データ等からの資源入力</span>
+        <span class="hint-small">複数樹種を追加可</span>
+      </h2>
+      <div id="species-list" class="species-list"></div>
+      <button type="button" class="btn-add-sp" id="btn-add-species">＋ 樹種を追加（スギ・ヒノキ・広葉樹など）</button>
+    </div>
+
+    <!-- ③ 採材・仕分け条件 -->
+    <div class="panel-card">
+      <h2 class="panel-title">③ 採材・仕分け条件（商談シミュレーション）</h2>
+      <div class="form-grid">
+        <div class="field span2">
+          <label for="in-length-preset">針葉樹の優先材長プリセット</label>
+          <select id="in-length-preset">
+            <option value="4m">4m優先（標準：4m → 3m → 2m）</option>
+            <option value="3.65m">3.65m優先（柱・構造材：3.65m → 3m → 2m）</option>
+            <option value="3m">3m優先（合板・羽柄向け：3m → 2m）</option>
+            <option value="2m">2m短材中心（小径・特殊向け）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="in-saw-dia">製材用 下限末口径 (cm)</label>
+          <input type="number" id="in-saw-dia" min="12" max="30" step="2" value="18">
+        </div>
+        <div class="field">
+          <label for="in-ply-dia">合板・小径 下限末口径 (cm)</label>
+          <input type="number" id="in-ply-dia" min="8" max="22" step="2" value="14">
+        </div>
+        <div class="field">
+          <label for="in-broad-dia">広葉樹用材 下限末口径 (cm)</label>
+          <input type="number" id="in-broad-dia" min="14" max="34" step="2" value="22">
+        </div>
+        <div class="field">
+          <label for="in-chip-dia">チップ等 下限末口径 (cm)</label>
+          <input type="number" id="in-chip-dia" min="4" max="14" step="1" value="8">
+        </div>
+      </div>
+
+      <div style="margin-top: 10px; padding-top: 9px; border-top: 1px dashed #cbd5e1;">
+        <div class="check-group" style="margin-top: 0;">
+          <label class="check-pill" style="background: #fffbeb; border-color: #fcd34d;">
+            <input type="checkbox" id="chk-show-rev"> 社内検討用：概算売上を表示
+          </label>
+          <label class="check-pill" id="wrap-print-rev" style="display:none; background: #fffbeb; border-color: #fcd34d;">
+            <input type="checkbox" id="chk-print-rev"> 印刷（PDF）にも含める
+          </label>
+        </div>
+        <div id="price-inputs-box" style="display:none; margin-top: 8px;">
+          <div class="form-grid">
+            <div class="field">
+              <label for="price-saw">製材用 単価 (円/㎥)</label>
+              <input type="number" id="price-saw" step="500" min="0" value="14000">
+            </div>
+            <div class="field">
+              <label for="price-ply">合板・小径 単価 (円/㎥)</label>
+              <input type="number" id="price-ply" step="500" min="0" value="11000">
+            </div>
+            <div class="field">
+              <label for="price-broad">広葉樹用材 単価 (円/㎥)</label>
+              <input type="number" id="price-broad" step="1000" min="0" value="35000">
+            </div>
+            <div class="field">
+              <label for="price-log">原木・薪 単価 (円/㎥)</label>
+              <input type="number" id="price-log" step="500" min="0" value="12000">
+            </div>
+            <div class="field span2">
+              <label for="price-chip">チップ・バイオマス 単価 (円/㎥)</label>
+              <input type="number" id="price-chip" step="500" min="0" value="8000">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ④ 現場写真・備考 -->
+    <div class="panel-card">
+      <h2 class="panel-title">④ 現場写真（最大3枚）・備考</h2>
+      <div class="field">
+        <label for="in-photos">林内の通直さ・搬出路・現地証明写真など（任意）</label>
+        <input type="file" id="in-photos" accept="image/*" multiple>
+        <span class="hint-small">※画像はブラウザ内のみで縮小処理され、外部へは送信されません。</span>
+      </div>
+      <div id="photo-edit-list" class="photo-input-list"></div>
+
+      <div class="field" style="margin-top: 10px;">
+        <label for="in-notes">備考・商談メモ（提案書の下部に表示）</label>
+        <textarea id="in-notes" placeholder="例：伐採着手前のため、ご希望の材長（3m・3.65m・4m等）や仕分け条件があれば事前にご相談ください。現地案内も可能です。"></textarea>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- 右：A4提案書プレビュー -->
+  <section class="preview-pane" id="preview-pane">
+    <div class="preview-toolbar">
+      <span class="toolbar-left">📄 A4 事前出荷提案書プレビュー</span>
+      <div class="toolbar-btns">
+        <button type="button" class="btn-act btn-print" id="btn-print">🖨️ A4印刷 / PDF保存</button>
+        <button type="button" class="btn-act btn-copy" id="btn-copy-text">📋 メール・LINE文コピー</button>
+        <button type="button" class="btn-act btn-csv" id="btn-export-csv">📥 明細CSV</button>
+      </div>
+    </div>
+
+    <article class="sheet" id="proposal-sheet">
+      <div class="sheet-header">
+        <div class="sheet-title-block">
+          <h2>事前出荷提案書</h2>
+          <div class="sheet-subtitle">伐採前 出材見込み・採材条件のご案内</div>
+        </div>
+        <div class="sheet-to-from">
+          <div class="sheet-to" id="pv-to">取引先 御中</div>
+          <div id="pv-date">作成日：2026年12月19日</div>
+          <div id="pv-from">提案元：〇〇森林組合</div>
+        </div>
+      </div>
+
+      <div class="sheet-badges" id="pv-badges"></div>
+
+      <table class="meta-table">
+        <tr>
+          <th>現場・林小班</th>
+          <td id="pv-site">-</td>
+          <th>施業区分 / 面積</th>
+          <td id="pv-work-area">-</td>
+        </tr>
+        <tr>
+          <th>搬出予定時期</th>
+          <td id="pv-period">-</td>
+          <th>土場・搬出条件</th>
+          <td id="pv-access">-</td>
+        </tr>
+      </table>
+
+      <!-- KPI -->
+      <div class="kpi-row">
+        <div class="kpi-box main">
+          <div class="kpi-label">予想出材量（合計）</div>
+          <div class="kpi-val" id="pv-total-vol">0.0 ㎥</div>
+          <div class="kpi-sub" id="pv-total-logs">約 0 本（丸太）</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">用材計（製材・合板等）</div>
+          <div class="kpi-val" id="pv-timber-vol">0.0 ㎥</div>
+          <div class="kpi-sub" id="pv-timber-ratio">構成比 0%</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">対象立木本数</div>
+          <div class="kpi-val" id="pv-tree-count">0 本</div>
+          <div class="kpi-sub" id="pv-avg-per-ha">0.0 ㎥/ha</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">優先採材設定</div>
+          <div class="kpi-val" style="font-size: 1.02rem;" id="pv-preset-label">4m優先</div>
+          <div class="kpi-sub" id="pv-dia-rule">製材18cm〜 / 合板14cm〜</div>
+        </div>
+      </div>
+
+      <!-- 用途別見込み -->
+      <div class="sheet-section">
+        <h3 class="sheet-sec-title">1. 用途別の出材見込み（JAS末口二乗法による概算）</h3>
+        <div class="stacked-bar" id="pv-stacked-bar"></div>
+        <div class="legend-row" id="pv-legend"></div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>樹種・区分</th>
+              <th>製材用材<br>(㎥)</th>
+              <th>合板・小径<br>(㎥)</th>
+              <th>広葉樹用材<br>(㎥)</th>
+              <th>原木・薪<br>(㎥)</th>
+              <th>チップ・バイオ<br>(㎥)</th>
+              <th>合計<br>(㎥)</th>
+            </tr>
+          </thead>
+          <tbody id="pv-species-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- 径級分布グラフ＆材長別内訳 -->
+      <div class="sheet-section">
+        <h3 class="sheet-sec-title">2. 末口径級別の見込み分布 ＆ 材長別内訳</h3>
+        <div class="chart-grid">
+          <div class="chart-box">
+            <div class="chart-caption">末口径級別の予想出材量（㎥）</div>
+            <div id="pv-dia-chart"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-caption">材長別の予想出材量・本数</div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>材長</th>
+                  <th>出材量(㎥)</th>
+                  <th>本数(本)</th>
+                  <th>比率</th>
+                </tr>
+              </thead>
+              <tbody id="pv-len-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 社内検討用 概算売上 -->
+      <div class="revenue-box" id="pv-rev-section" style="display:none;">
+        <h3 class="sheet-sec-title">社内検討用：概算売上シミュレーション（想定単価ベース）</h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>用途区分</th>
+              <th>出材量 (㎥)</th>
+              <th>想定単価 (円/㎥)</th>
+              <th>想定売上 (円)</th>
+            </tr>
+          </thead>
+          <tbody id="pv-rev-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- 現場写真 -->
+      <div class="sheet-section" id="pv-photo-section" style="display:none;">
+        <h3 class="sheet-sec-title">3. 現場写真（樹幹の通直さ・現場状況の目安）</h3>
+        <div class="sheet-photos" id="pv-photo-grid"></div>
+      </div>
+
+      <!-- 相談・備考 -->
+      <div class="sheet-section" style="margin-bottom: 0;">
+        <h3 class="sheet-sec-title" id="pv-note-heading">3. 事前調整・備考</h3>
+        <div class="consult-box" id="pv-notes"></div>
+      </div>
+
+      <div class="sheet-footer">
+        <span>※本資料は伐採前の立木データおよび標準的な幹細りモデルに基づく出材予測（概算）です。実際の出材量・径級は曲がりや現地条件により変動します。</span>
+        <span>作成ツール：出荷提案 v0.1</span>
+      </div>
+    </article>
+  </section>
+
+</main>
+
+<button type="button" class="mobile-jump-btn" id="btn-mobile-jump">📄 提案書を見る</button>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const STORAGE_KEY = "shipment_proposal_state_v01";
+
+  // 樹種パラメータ（細り指数p・皮控除率bark・枝下利用高比hRatio）
+  const SPECIES_META = {
+    sugi:          { label: "スギ",             isBroad: false, p: 0.72, bark: 0.93, hRatio: 0.92, defaultYield: 75 },
+    hinoki:        { label: "ヒノキ",           isBroad: false, p: 0.70, bark: 0.94, hRatio: 0.92, defaultYield: 78 },
+    karamatsu:     { label: "カラマツ",         isBroad: false, p: 0.75, bark: 0.92, hRatio: 0.90, defaultYield: 70 },
+    other_conifer: { label: "その他針葉樹",     isBroad: false, p: 0.74, bark: 0.93, hRatio: 0.90, defaultYield: 70 },
+    broadleaf:     { label: "広葉樹（ナラ等）", isBroad: true,  p: 0.84, bark: 0.92, hRatio: 0.62, defaultYield: 15, defaultLogRatio: 20 }
+  };
+
+  const CAT_COLORS = {
+    sawmill:      { label: "製材用材",       color: "#1b5e20" },
+    plywood:      { label: "合板・小径材",   color: "#2e7d32" },
+    broad_timber: { label: "広葉樹用材",     color: "#0277bd" },
+    broad_log:    { label: "原木・薪向け",   color: "#d97706" },
+    chip:         { label: "チップ・バイオ", color: "#94a3b8" }
+  };
+
+  const DIA_BINS = [
+    { key: "8-12",  label: "8〜12cm",  min: 8,  max: 13.99 },
+    { key: "14-16", label: "14〜16cm", min: 14, max: 17.99 },
+    { key: "18-22", label: "18〜22cm", min: 18, max: 23.99 },
+    { key: "24-28", label: "24〜28cm", min: 24, max: 29.99 },
+    { key: "30+",   label: "30cm以上", min: 30, max: 999 }
+  ];
+
+  const DEFAULT_DBH_ROWS = [
+    { dbh: 16, count: 10 },
+    { dbh: 20, count: 25 },
+    { dbh: 24, count: 40 },
+    { dbh: 28, count: 45 },
+    { dbh: 32, count: 25 },
+    { dbh: 36, count: 10 }
+  ];
+
+  let nextId = 1;
+  let state = createDefaultState("conifer");
+  let photos = []; // { dataUrl, caption }（容量が大きいためlocalStorage対象外）
+  let lastCalcResult = null;
+
+  function createDefaultState(preset) {
+    if (preset === "mixed") {
+      return {
+        to: "〇〇木材協同組合 御中",
+        from: "〇〇森林組合",
+        site: "〇〇市〇〇地区 22林班（スギ・広葉樹混交）",
+        workType: "主伐（皆伐）",
+        period: "2027年3月〜5月頃",
+        access: "4tトラック進入可・土場仕分け対応可",
+        chkLegal: true,
+        chkCert: false,
+        chkReforest: true,
+        chkDirect: true,
+        chkCustom: true,
+        lengthPreset: "4m",
+        sawDia: 18,
+        plyDia: 14,
+        broadDia: 22,
+        chipDia: 8,
+        showRev: true,
+        printRev: false,
+        prices: { sawmill: 14000, plywood: 11000, broad_timber: 35000, broad_log: 12000, chip: 8500 },
+        notes: "広葉樹は伐採前に用材（ナラ・クリ等）と原木・チップ向けの仕分け割合を調整可能です。ご希望の規格・材長がございましたら着工前にお知らせください。",
+        speciesList: [
+          {
+            id: nextId++,
+            species: "sugi",
+            mode: "avg",
+            areaHa: 1.5,
+            avgDbh: 28,
+            avgHeight: 22,
+            density: 750,
+            harvestRate: 100,
+            yieldRate: 75,
+            logRatio: 0,
+            plotAreaHa: 1.5,
+            dbhRows: cloneRows(DEFAULT_DBH_ROWS)
+          },
+          {
+            id: nextId++,
+            species: "broadleaf",
+            mode: "avg",
+            areaHa: 1.0,
+            avgDbh: 24,
+            avgHeight: 16,
+            density: 600,
+            harvestRate: 100,
+            yieldRate: 15,
+            logRatio: 20,
+            plotAreaHa: 1.0,
+            dbhRows: cloneRows(DEFAULT_DBH_ROWS)
+          }
+        ]
+      };
+    }
+
+    return {
+      to: "〇〇製材株式会社 御中",
+      from: "〇〇森林組合",
+      site: "〇〇市〇〇地区 15林班（スギ人工林・55年生）",
+      workType: "主伐（皆伐）",
+      period: "2027年2月〜4月頃",
+      access: "10tトラック進入可・工場直送相談可",
+      chkLegal: true,
+      chkCert: false,
+      chkReforest: true,
+      chkDirect: true,
+      chkCustom: true,
+      lengthPreset: "4m",
+      sawDia: 18,
+      plyDia: 14,
+      broadDia: 22,
+      chipDia: 8,
+      showRev: false,
+      printRev: false,
+      prices: { sawmill: 14000, plywood: 11000, broad_timber: 35000, broad_log: 12000, chip: 8000 },
+      notes: "伐採着手前のため、ご希望の採材長（4m・3.65m・3m等）や仕分け基準があれば事前にご相談ください。現地の下見案内にも対応いたします。",
+      speciesList: [
+        {
+          id: nextId++,
+          species: "sugi",
+          mode: "avg",
+          areaHa: 2.0,
+          avgDbh: 28,
+          avgHeight: 22,
+          density: 800,
+          harvestRate: 100,
+          yieldRate: 75,
+          logRatio: 0,
+          plotAreaHa: 2.0,
+          dbhRows: cloneRows(DEFAULT_DBH_ROWS)
+        }
+      ]
+    };
+  }
+
+  function cloneRows(rows) {
+    return rows.map(r => ({ dbh: r.dbh, count: r.count }));
+  }
+
+  // =========================================================
+  // 状態保存・復元
+  // =========================================================
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.speciesList) && parsed.speciesList.length > 0) {
+        state = Object.assign(createDefaultState("conifer"), parsed);
+        state.prices = Object.assign({ sawmill: 14000, plywood: 11000, broad_timber: 35000, broad_log: 12000, chip: 8000 }, parsed.prices || {});
+        let maxId = 0;
+        state.speciesList.forEach(s => { if (s.id > maxId) maxId = s.id; });
+        nextId = maxId + 1;
+      }
+    } catch (e) {}
+  }
+
+  // =========================================================
+  // 細り計算＆JAS丸太材積シミュレーション
+  // =========================================================
+  function jasRoundDia(rawDiaCm) {
+    if (rawDiaCm < 4) return 0;
+    if (rawDiaCm < 14) return Math.floor(rawDiaCm);
+    return Math.floor(rawDiaCm / 2) * 2;
+  }
+
+  function jasLogVolume(topDiaCm, lenM) {
+    if (topDiaCm <= 0 || lenM <= 0) return 0;
+    // 6m未満のJAS末口二乗法
+    return (topDiaCm * topDiaCm * lenM) / 10000;
+  }
+
+  function getLengthChain(preset, isBroad) {
+    if (isBroad) {
+      return [2.0]; // 広葉樹は2m玉切りを標準とする
+    }
+    switch (preset) {
+      case "3.65m": return [3.65, 3.0, 2.0];
+      case "3m":    return [3.0, 2.0];
+      case "2m":    return [2.0];
+      default:      return [4.0, 3.0, 2.0];
+    }
+  }
+
+  // 平均DBHから正規分布で2cm刻み径級分布を生成
+  function buildNormalDbhDist(avgDbh, avgHeight, totalTrees) {
+    const out = [];
+    if (totalTrees <= 0 || avgDbh < 6 || avgHeight < 4) return out;
+    const sigma = Math.max(2.5, avgDbh * 0.20);
+    const minD = Math.max(8, Math.floor((avgDbh - 2.4 * sigma) / 2) * 2);
+    const maxD = Math.min(70, Math.ceil((avgDbh + 2.4 * sigma) / 2) * 2);
+
+    const weights = [];
+    let wSum = 0;
+    for (let d = minD; d <= maxD; d += 2) {
+      const z = (d - avgDbh) / sigma;
+      const w = Math.exp(-0.5 * z * z);
+      weights.push({ dbh: d, w });
+      wSum += w;
+    }
+    if (wSum <= 0) return out;
+
+    weights.forEach(item => {
+      const cnt = totalTrees * (item.w / wSum);
+      if (cnt < 0.05) return;
+      // 径級に応じた緩やかな樹高補正
+      const h = Math.max(4, 1.2 + (avgHeight - 1.2) * Math.pow(item.dbh / avgDbh, 0.55));
+      out.push({ dbh: item.dbh, height: h, count: cnt });
+    });
+    return out;
+  }
+
+  // 単木1本を元玉から採材
+  function buckSingleTree(dbh, height, spMeta, settings) {
+    const logs = [];
+    if (dbh < 6 || height < 4) return logs;
+
+    const usableTopH = Math.max(2.5, height * spMeta.hRatio);
+    const chain = getLengthChain(settings.lengthPreset, spMeta.isBroad);
+    const trimAllowance = 0.10; // 延寸10cm
+    const baseRef = 1 - (1.2 / height);
+    if (baseRef <= 0.05) return logs;
+
+    let curH = 0.2; // 伐根高20cm
+    let guard = 0;
+
+    while (curH + 2.0 <= usableTopH && guard < 15) {
+      guard++;
+      let cutLen = 0;
+      let cutDia = 0;
+
+      for (let i = 0; i < chain.length; i++) {
+        const L = chain[i];
+        const topH = curH + L + trimAllowance;
+        if (topH > usableTopH + 0.15) continue;
+
+        const relTop = topH / height;
+        if (relTop >= 0.99) continue;
+
+        const taperRatio = Math.max(0, (1 - relTop) / baseRef);
+        const dob = dbh * Math.pow(taperRatio, spMeta.p);
+        const dib = dob * spMeta.bark;
+        const jasD = jasRoundDia(dib);
+
+        if (jasD >= settings.chipDia) {
+          // 針葉樹：優先材長で合板下限以上なら採用、下回るなら短い材長も検討
+          if (!spMeta.isBroad && i < chain.length - 1 && jasD < settings.plyDia) {
+            continue;
+          }
+          cutLen = L;
+          cutDia = jasD;
+          break;
+        }
+      }
+
+      // 優先材長で見つからなかった場合、最小材長でチップ下限以上を拾う
+      if (cutLen === 0) {
+        const L = chain[chain.length - 1];
+        const topH = curH + L + trimAllowance;
+        if (topH <= usableTopH + 0.2 && topH < height * 0.98) {
+          const taperRatio = Math.max(0, (1 - topH / height) / baseRef);
+          const jasD = jasRoundDia(dbh * Math.pow(taperRatio, spMeta.p) * spMeta.bark);
+          if (jasD >= settings.chipDia) {
+            cutLen = L;
+            cutDia = jasD;
+          }
+        }
+      }
+
+      if (cutLen === 0) break;
+
+      const vol = jasLogVolume(cutDia, cutLen);
+      logs.push({ len: cutLen, dia: cutDia, vol: vol });
+      curH += cutLen + trimAllowance;
+    }
+
+    return logs;
+  }
+
+  function calculateProposal() {
+    const settings = {
+      lengthPreset: state.lengthPreset,
+      sawDia: Math.max(10, Number(state.sawDia) || 18),
+      plyDia: Math.max(8, Number(state.plyDia) || 14),
+      broadDia: Math.max(12, Number(state.broadDia) || 22),
+      chipDia: Math.max(4, Number(state.chipDia) || 8)
+    };
+    if (settings.plyDia > settings.sawDia) settings.plyDia = settings.sawDia;
+
+    const totals = {
+      areaHa: 0,
+      trees: 0,
+      logs: 0,
+      vol: 0,
+      cats: { sawmill: 0, plywood: 0, broad_timber: 0, broad_log: 0, chip: 0 },
+      diaBins: {},
+      lengths: {}
+    };
+    DIA_BINS.forEach(b => { totals.diaBins[b.key] = 0; });
+
+    const speciesSummaries = [];
+
+    state.speciesList.forEach(item => {
+      const meta = SPECIES_META[item.species] || SPECIES_META.sugi;
+      const areaHa = Math.max(0, Number(item.areaHa) || 0);
+      const avgHeight = Math.max(4, Number(item.avgHeight) || 20);
+      const harvestRate = Math.min(100, Math.max(0, Number(item.harvestRate) || 0)) / 100;
+      const yieldRate = Math.min(100, Math.max(0, Number(item.yieldRate) || 0)) / 100;
+      const logRatio = Math.min(100 - yieldRate * 100, Math.max(0, Number(item.logRatio) || 0)) / 100;
+
+      let dist = [];
+      if (item.mode === "dbh") {
+        const plotArea = Math.max(0.01, Number(item.plotAreaHa) || areaHa || 1);
+        const expand = areaHa > 0 ? (areaHa / plotArea) : 1;
+        const rows = Array.isArray(item.dbhRows) ? item.dbhRows : [];
+        let sumD = 0, sumN = 0;
+        rows.forEach(r => {
+          const d = Number(r.dbh) || 0;
+          const c = Number(r.count) || 0;
+          if (d >= 6 && c > 0) { sumD += d * c; sumN += c; }
+        });
+        const meanD = sumN > 0 ? sumD / sumN : 24;
+        rows.forEach(r => {
+          const d = Number(r.dbh) || 0;
+          const c = Number(r.count) || 0;
+          if (d >= 6 && c > 0) {
+            const totalC = c * expand * harvestRate;
+            const h = Math.max(4, 1.2 + (avgHeight - 1.2) * Math.pow(d / meanD, 0.55));
+            dist.push({ dbh: d, height: h, count: totalC });
+          }
+        });
+      } else {
+        const avgDbh = Math.max(6, Number(item.avgDbh) || 26);
+        const density = Math.max(0, Number(item.density) || 0);
+        const totalTrees = areaHa * density * harvestRate;
+        dist = buildNormalDbhDist(avgDbh, avgHeight, totalTrees);
+      }
+
+      const spSum = {
+        label: meta.label + (item.mode === "dbh" ? "（径級別）" : ""),
+        areaHa: areaHa,
+        trees: 0,
+        cats: { sawmill: 0, plywood: 0, broad_timber: 0, broad_log: 0, chip: 0 },
+        total: 0
+      };
+
+      dist.forEach(grp => {
+        spSum.trees += grp.count;
+        const logs = buckSingleTree(grp.dbh, grp.height, meta, settings);
+
+        logs.forEach(lg => {
+          const vTotal = lg.vol * grp.count;
+          const nTotal = grp.count;
+
+          // 径級ビン集計
+          for (let b = 0; b < DIA_BINS.length; b++) {
+            if (lg.dia >= DIA_BINS[b].min && lg.dia <= DIA_BINS[b].max) {
+              totals.diaBins[DIA_BINS[b].key] += vTotal;
+              break;
+            }
+          }
+
+          // 材長集計
+          const lKey = lg.len.toFixed(lg.len % 1 === 0 ? 0 : 2) + "m";
+          if (!totals.lengths[lKey]) totals.lengths[lKey] = { lenNum: lg.len, vol: 0, count: 0 };
+          totals.lengths[lKey].vol += vTotal;
+          totals.lengths[lKey].count += nTotal;
+
+          totals.logs += nTotal;
+          totals.vol += vTotal;
+          spSum.total += vTotal;
+
+          // 用途振分け
+          if (meta.isBroad) {
+            if (lg.dia >= settings.broadDia) {
+              const vTimber = vTotal * yieldRate;
+              const vLog = vTotal * logRatio;
+              const vChip = Math.max(0, vTotal - vTimber - vLog);
+              spSum.cats.broad_timber += vTimber;
+              spSum.cats.broad_log += vLog;
+              spSum.cats.chip += vChip;
+            } else {
+              // 細径広葉樹は原木・薪向けとチップへ
+              const vLog = vTotal * Math.min(0.6, logRatio * 1.5);
+              const vChip = Math.max(0, vTotal - vLog);
+              spSum.cats.broad_log += vLog;
+              spSum.cats.chip += vChip;
+            }
+          } else {
+            if (lg.dia >= settings.sawDia) {
+              const vGood = vTotal * yieldRate;
+              spSum.cats.sawmill += vGood;
+              spSum.cats.chip += (vTotal - vGood);
+            } else if (lg.dia >= settings.plyDia) {
+              const vGood = vTotal * yieldRate;
+              spSum.cats.plywood += vGood;
+              spSum.cats.chip += (vTotal - vGood);
+            } else {
+              spSum.cats.chip += vTotal;
+            }
+          }
+        });
+      });
+
+      totals.areaHa += areaHa;
+      totals.trees += spSum.trees;
+      Object.keys(spSum.cats).forEach(k => { totals.cats[k] += spSum.cats[k]; });
+      speciesSummaries.push(spSum);
+    });
+
+    return { settings, totals, speciesSummaries };
+  }
+
+  // =========================================================
+  // 左パネル：フォーム値同期＆樹種UI描画
+  // =========================================================
+  function syncStaticInputsFromState() {
+    document.getElementById("in-to").value = state.to || "";
+    document.getElementById("in-from").value = state.from || "";
+    document.getElementById("in-site").value = state.site || "";
+    document.getElementById("in-work-type").value = state.workType || "主伐（皆伐）";
+    document.getElementById("in-period").value = state.period || "";
+    document.getElementById("in-access").value = state.access || "";
+    document.getElementById("chk-legal").checked = !!state.chkLegal;
+    document.getElementById("chk-cert").checked = !!state.chkCert;
+    document.getElementById("chk-reforest").checked = !!state.chkReforest;
+    document.getElementById("chk-direct").checked = !!state.chkDirect;
+    document.getElementById("chk-custom").checked = !!state.chkCustom;
+
+    document.getElementById("in-length-preset").value = state.lengthPreset || "4m";
+    document.getElementById("in-saw-dia").value = state.sawDia;
+    document.getElementById("in-ply-dia").value = state.plyDia;
+    document.getElementById("in-broad-dia").value = state.broadDia;
+    document.getElementById("in-chip-dia").value = state.chipDia;
+
+    document.getElementById("chk-show-rev").checked = !!state.showRev;
+    document.getElementById("chk-print-rev").checked = !!state.printRev;
+    document.getElementById("price-saw").value = state.prices.sawmill;
+    document.getElementById("price-ply").value = state.prices.plywood;
+    document.getElementById("price-broad").value = state.prices.broad_timber;
+    document.getElementById("price-log").value = state.prices.broad_log;
+    document.getElementById("price-chip").value = state.prices.chip;
+    document.getElementById("in-notes").value = state.notes || "";
+
+    toggleRevenueInputsUI();
+  }
+
+  function toggleRevenueInputsUI() {
+    document.getElementById("price-inputs-box").style.display = state.showRev ? "block" : "none";
+    document.getElementById("wrap-print-rev").style.display = state.showRev ? "inline-flex" : "none";
+  }
+
+  function renderSpeciesEditor() {
+    const container = document.getElementById("species-list");
+    container.innerHTML = "";
+
+    state.speciesList.forEach((item, idx) => {
+      const meta = SPECIES_META[item.species] || SPECIES_META.sugi;
+      const card = document.createElement("div");
+      card.className = "species-card";
+
+      const speciesOptions = Object.keys(SPECIES_META).map(k =>
+        `<option value="${k}" ${item.species === k ? "selected" : ""}>${SPECIES_META[k].label}</option>`
+      ).join("");
+
+      let bodyHtml = "";
+      if (item.mode === "dbh") {
+        const rowsHtml = (item.dbhRows || []).map((r, rIdx) => `
+          <tr>
+            <td><input type="number" class="sp-dbh-val" data-ridx="${rIdx}" min="6" max="80" step="2" value="${r.dbh}"></td>
+            <td><input type="number" class="sp-dbh-cnt" data-ridx="${rIdx}" min="0" max="99999" step="1" value="${r.count}"></td>
+            <td><button type="button" class="btn-remove-sp sp-row-del" data-ridx="${rIdx}">×</button></td>
+          </tr>
+        `).join("");
+
+        bodyHtml = `
+          <div class="form-grid">
+            <div class="field">
+              <label>対象面積 (ha)</label>
+              <input type="number" class="sp-field" data-key="areaHa" min="0" step="0.1" value="${item.areaHa}">
+            </div>
+            <div class="field">
+              <label>調査プロット面積 (ha)</label>
+              <input type="number" class="sp-field" data-key="plotAreaHa" min="0.01" step="0.01" value="${item.plotAreaHa}">
+            </div>
+            <div class="field">
+              <label>平均樹高 (m)</label>
+              <input type="number" class="sp-field" data-key="avgHeight" min="4" max="45" step="1" value="${item.avgHeight}">
+            </div>
+            <div class="field">
+              <label>伐採率 (%)</label>
+              <input type="number" class="sp-field" data-key="harvestRate" min="0" max="100" step="5" value="${item.harvestRate}">
+            </div>
+          </div>
+          <div class="hint-small" style="margin-top:4px;">※全数調査の場合は「対象面積」と「調査面積」を同じ値にしてください。</div>
+          <div class="dbh-table-wrap">
+            <table class="dbh-table">
+              <thead><tr><th>胸高直径(cm)</th><th>調査本数(本)</th><th>削除</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <button type="button" class="btn-add-sp sp-add-row" style="padding:4px; margin-top:5px; font-size:0.75rem;">＋ 径級行を追加</button>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="form-grid">
+            <div class="field">
+              <label>対象面積 (ha)</label>
+              <input type="number" class="sp-field" data-key="areaHa" min="0" step="0.1" value="${item.areaHa}">
+            </div>
+            <div class="field">
+              <label>haあたり本数 (本/ha)</label>
+              <input type="number" class="sp-field" data-key="density" min="0" max="5000" step="50" value="${item.density}">
+            </div>
+            <div class="field">
+              <label>平均胸高直径 (cm)</label>
+              <input type="number" class="sp-field" data-key="avgDbh" min="8" max="70" step="1" value="${item.avgDbh}">
+            </div>
+            <div class="field">
+              <label>平均樹高 (m)</label>
+              <input type="number" class="sp-field" data-key="avgHeight" min="4" max="45" step="1" value="${item.avgHeight}">
+            </div>
+            <div class="field span2">
+              <label>伐採率 (%)（主伐100%・間伐30%等）</label>
+              <input type="number" class="sp-field" data-key="harvestRate" min="0" max="100" step="5" value="${item.harvestRate}">
+            </div>
+          </div>
+        `;
+      }
+
+      const sliderHtml = meta.isBroad ? `
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>広葉樹 用材率（製材・合板向け）</span>
+            <span class="sp-yield-lbl">${item.yieldRate}%</span>
+          </div>
+          <input type="range" class="sp-yield-range" min="0" max="70" step="1" value="${item.yieldRate}">
+          <div class="slider-head" style="margin-top:4px;">
+            <span>原木・薪向け割合（しいたけ原木等）</span>
+            <span class="sp-logratio-lbl">${item.logRatio || 0}%</span>
+          </div>
+          <input type="range" class="sp-logratio-range" min="0" max="60" step="5" value="${item.logRatio || 0}">
+          <div class="hint-small">※残りはチップ・バイオマス向けとして集計します。</div>
+        </div>
+      ` : `
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>用材率（曲がり・獣害ロス補正）</span>
+            <span class="sp-yield-lbl">${item.yieldRate}%</span>
+          </div>
+          <input type="range" class="sp-yield-range" min="20" max="95" step="5" value="${item.yieldRate}">
+          <div class="hint-small">※用材率外の材積はチップ・バイオマス向けへ振り分けます。</div>
+        </div>
+      `;
+
+      card.innerHTML = `
+        <div class="species-head">
+          <select class="sp-select">${speciesOptions}</select>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <div class="mode-switch">
+              <button type="button" class="mode-btn ${item.mode === "avg" ? "active" : ""}" data-mode="avg">平均</button>
+              <button type="button" class="mode-btn ${item.mode === "dbh" ? "active" : ""}" data-mode="dbh">径級別</button>
+            </div>
+            ${state.speciesList.length > 1 ? `<button type="button" class="btn-remove-sp sp-del">削除</button>` : ""}
+          </div>
+        </div>
+        ${bodyHtml}
+        ${sliderHtml}
+      `;
+
+      // イベント登録
+      card.querySelector(".sp-select").addEventListener("change", (e) => {
+        const nextSp = e.target.value;
+        const nextMeta = SPECIES_META[nextSp];
+        item.species = nextSp;
+        item.yieldRate = nextMeta.defaultYield;
+        item.logRatio = nextMeta.isBroad ? (nextMeta.defaultLogRatio || 20) : 0;
+        if (nextMeta.isBroad && item.avgHeight > 18) item.avgHeight = 16;
+        renderSpeciesEditor();
+        updateAll();
+      });
+
+      card.querySelectorAll(".mode-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          item.mode = btn.dataset.mode;
+          renderSpeciesEditor();
+          updateAll();
+        });
+      });
+
+      const delBtn = card.querySelector(".sp-del");
+      if (delBtn) {
+        delBtn.addEventListener("click", () => {
+          state.speciesList.splice(idx, 1);
+          renderSpeciesEditor();
+          updateAll();
+        });
+      }
+
+      card.querySelectorAll(".sp-field").forEach(inp => {
+        inp.addEventListener("input", () => {
+          item[inp.dataset.key] = parseFloat(inp.value) || 0;
+          updateAll();
+        });
+      });
+
+      const yieldRange = card.querySelector(".sp-yield-range");
+      const yieldLbl = card.querySelector(".sp-yield-lbl");
+      if (yieldRange) {
+        yieldRange.addEventListener("input", () => {
+          item.yieldRate = parseInt(yieldRange.value, 10) || 0;
+          yieldLbl.textContent = item.yieldRate + "%";
+          updateAll();
+        });
+      }
+
+      const logRange = card.querySelector(".sp-logratio-range");
+      const logLbl = card.querySelector(".sp-logratio-lbl");
+      if (logRange) {
+        logRange.addEventListener("input", () => {
+          item.logRatio = parseInt(logRange.value, 10) || 0;
+          logLbl.textContent = item.logRatio + "%";
+          updateAll();
+        });
+      }
+
+      card.querySelectorAll(".sp-dbh-val").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const rIdx = parseInt(inp.dataset.ridx, 10);
+          item.dbhRows[rIdx].dbh = parseFloat(inp.value) || 0;
+          updateAll();
+        });
+      });
+
+      card.querySelectorAll(".sp-dbh-cnt").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const rIdx = parseInt(inp.dataset.ridx, 10);
+          item.dbhRows[rIdx].count = parseFloat(inp.value) || 0;
+          updateAll();
+        });
+      });
+
+      card.querySelectorAll(".sp-row-del").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const rIdx = parseInt(btn.dataset.ridx, 10);
+          item.dbhRows.splice(rIdx, 1);
+          renderSpeciesEditor();
+          updateAll();
+        });
+      });
+
+      const addRowBtn = card.querySelector(".sp-add-row");
+      if (addRowBtn) {
+        addRowBtn.addEventListener("click", () => {
+          const lastD = item.dbhRows.length > 0 ? (item.dbhRows[item.dbhRows.length - 1].dbh + 2) : 20;
+          item.dbhRows.push({ dbh: Math.min(70, lastD), count: 5 });
+          renderSpeciesEditor();
+          updateAll();
+        });
+      }
+
+      container.appendChild(card);
+    });
+  }
+
+  // =========================================================
+  // 右パネル：プレビュー描画
+  // =========================================================
+  function renderPreview(res) {
+    const { settings, totals, speciesSummaries } = res;
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+
+    document.getElementById("pv-to").textContent = state.to.trim() || "お取引先 御中";
+    document.getElementById("pv-date").textContent = "作成日：" + dateStr;
+    document.getElementById("pv-from").textContent = "提案元：" + (state.from.trim() || "（未記入）");
+    document.getElementById("pv-site").textContent = state.site.trim() || "（未記入）";
+    document.getElementById("pv-work-area").textContent = `${state.workType} ／ 計 ${fmt1(totals.areaHa)} ha`;
+    document.getElementById("pv-period").textContent = state.period.trim() || "応相談";
+    document.getElementById("pv-access").textContent = state.access.trim() || "現地条件により協議";
+
+    // バッジ
+    const badgesEl = document.getElementById("pv-badges");
+    const badges = [];
+    if (state.chkLegal)    badges.push({ text: "✓ 合法木材", cls: "" });
+    if (state.chkCert)     badges.push({ text: "✓ 森林認証材", cls: "" });
+    if (state.chkReforest) badges.push({ text: "✓ 再造林予定", cls: "" });
+    if (state.chkDirect)   badges.push({ text: "✓ 工場直送対応可", cls: "" });
+    if (state.chkCustom)   badges.push({ text: "★ 伐採前につき採材長・仕分け相談可", cls: "custom" });
+    badgesEl.innerHTML = badges.map(b => `<span class="sheet-badge ${b.cls}">${b.text}</span>`).join("");
+    badgesEl.style.display = badges.length > 0 ? "flex" : "none";
+
+    // KPI
+    const timberSum = totals.cats.sawmill + totals.cats.plywood + totals.cats.broad_timber;
+    const timberPct = totals.vol > 0 ? Math.round((timberSum / totals.vol) * 100) : 0;
+    const perHa = totals.areaHa > 0 ? totals.vol / totals.areaHa : 0;
+
+    document.getElementById("pv-total-vol").textContent = fmt1(totals.vol) + " ㎥";
+    document.getElementById("pv-total-logs").textContent = `約 ${Math.round(totals.logs).toLocaleString()} 本（丸太）`;
+    document.getElementById("pv-timber-vol").textContent = fmt1(timberSum) + " ㎥";
+    document.getElementById("pv-timber-ratio").textContent = `構成比 ${timberPct}%`;
+    document.getElementById("pv-tree-count").textContent = `${Math.round(totals.trees).toLocaleString()} 本`;
+    document.getElementById("pv-avg-per-ha").textContent = `${fmt1(perHa)} ㎥/ha`;
+
+    const presetLabels = { "4m": "4m優先", "3.65m": "3.65m優先", "3m": "3m優先", "2m": "2m短材" };
+    document.getElementById("pv-preset-label").textContent = presetLabels[state.lengthPreset] || "4m優先";
+    document.getElementById("pv-dia-rule").textContent = `製材${settings.sawDia}cm〜 / 合板${settings.plyDia}cm〜`;
+
+    // 用途別積み上げバー＆凡例
+    const barEl = document.getElementById("pv-stacked-bar");
+    const legEl = document.getElementById("pv-legend");
+    barEl.innerHTML = "";
+    legEl.innerHTML = "";
+
+    Object.keys(CAT_COLORS).forEach(k => {
+      const v = totals.cats[k];
+      if (v <= 0.05) return;
+      const pct = totals.vol > 0 ? (v / totals.vol) * 100 : 0;
+      const seg = document.createElement("div");
+      seg.className = "stacked-seg";
+      seg.style.width = pct.toFixed(2) + "%";
+      seg.style.background = CAT_COLORS[k].color;
+      if (pct >= 11) seg.textContent = Math.round(pct) + "%";
+      barEl.appendChild(seg);
+
+      const lg = document.createElement("span");
+      lg.className = "legend-item";
+      lg.innerHTML = `<span class="legend-dot" style="background:${CAT_COLORS[k].color}"></span>${CAT_COLORS[k].label}：<strong>${fmt1(v)}㎥</strong>（${Math.round(pct)}%）`;
+      legEl.appendChild(lg);
+    });
+
+    // 樹種別テーブル
+    const tbody = document.getElementById("pv-species-tbody");
+    let rowsHtml = speciesSummaries.map(s => `
+      <tr>
+        <td>${escapeHtml(s.label)}</td>
+        <td>${fmtDash(s.cats.sawmill)}</td>
+        <td>${fmtDash(s.cats.plywood)}</td>
+        <td>${fmtDash(s.cats.broad_timber)}</td>
+        <td>${fmtDash(s.cats.broad_log)}</td>
+        <td>${fmtDash(s.cats.chip)}</td>
+        <td><strong>${fmt1(s.total)}</strong></td>
+      </tr>
+    `).join("");
+
+    rowsHtml += `
+      <tr class="total-row">
+        <td>合計</td>
+        <td>${fmtDash(totals.cats.sawmill)}</td>
+        <td>${fmtDash(totals.cats.plywood)}</td>
+        <td>${fmtDash(totals.cats.broad_timber)}</td>
+        <td>${fmtDash(totals.cats.broad_log)}</td>
+        <td>${fmtDash(totals.cats.chip)}</td>
+        <td>${fmt1(totals.vol)}</td>
+      </tr>
+    `;
+    tbody.innerHTML = rowsHtml;
+
+    // 末口径級別 SVG棒グラフ
+    renderDiaChart(totals.diaBins);
+
+    // 材長別テーブル
+    const lenTbody = document.getElementById("pv-len-tbody");
+    const lenEntries = Object.keys(totals.lengths)
+      .map(k => ({ key: k, ...totals.lengths[k] }))
+      .sort((a, b) => b.lenNum - a.lenNum);
+
+    if (lenEntries.length === 0) {
+      lenTbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#64748b;">データなし</td></tr>`;
+    } else {
+      lenTbody.innerHTML = lenEntries.map(le => {
+        const pct = totals.vol > 0 ? Math.round((le.vol / totals.vol) * 100) : 0;
+        return `
+          <tr>
+            <td>${escapeHtml(le.key)}</td>
+            <td>${fmt1(le.vol)}</td>
+            <td>${Math.round(le.count).toLocaleString()}</td>
+            <td>${pct}%</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // 社内検討用 概算売上
+    const revSec = document.getElementById("pv-rev-section");
+    if (state.showRev) {
+      revSec.style.display = "block";
+      revSec.classList.toggle("no-print", !state.printRev);
+
+      let revTotal = 0;
+      let revHtml = "";
+      Object.keys(CAT_COLORS).forEach(k => {
+        const v = totals.cats[k];
+        if (v <= 0.05) return;
+        const unit = Number(state.prices[k]) || 0;
+        const amt = Math.round(v * unit);
+        revTotal += amt;
+        revHtml += `
+          <tr>
+            <td>${CAT_COLORS[k].label}</td>
+            <td>${fmt1(v)}</td>
+            <td>${unit.toLocaleString()}</td>
+            <td>${amt.toLocaleString()}</td>
+          </tr>
+        `;
+      });
+      const avgUnit = totals.vol > 0 ? Math.round(revTotal / totals.vol) : 0;
+      revHtml += `
+        <tr class="total-row">
+          <td>合計（平均実効単価：${avgUnit.toLocaleString()} 円/㎥）</td>
+          <td>${fmt1(totals.vol)}</td>
+          <td>—</td>
+          <td>${revTotal.toLocaleString()} 円</td>
+        </tr>
+      `;
+      document.getElementById("pv-rev-tbody").innerHTML = revHtml;
+    } else {
+      revSec.style.display = "none";
+    }
+
+    // 写真セクション
+    const photoSec = document.getElementById("pv-photo-section");
+    const photoGrid = document.getElementById("pv-photo-grid");
+    const noteHead = document.getElementById("pv-note-heading");
+    if (photos.length > 0) {
+      photoSec.style.display = "block";
+      noteHead.textContent = "4. 事前調整・備考";
+      photoGrid.innerHTML = photos.map(p => `
+        <div class="sheet-photo-card">
+          <img src="${p.dataUrl}" alt="${escapeHtml(p.caption || "現場写真")}">
+          <div class="sheet-photo-cap">${escapeHtml(p.caption || "現場状況")}</div>
+        </div>
+      `).join("");
+    } else {
+      photoSec.style.display = "none";
+      noteHead.textContent = "3. 事前調整・備考";
+    }
+
+    // 備考
+    const noteEl = document.getElementById("pv-notes");
+    const noteText = (state.notes || "").trim();
+    noteEl.innerHTML = noteText
+      ? escapeHtml(noteText).replace(/\n/g, "<br>")
+      : "ご希望の規格・採材長・納品時期などがございましたら、伐採着手前にお気軽にご相談ください。";
+  }
+
+  function renderDiaChart(diaBins) {
+    const el = document.getElementById("pv-dia-chart");
+    const vals = DIA_BINS.map(b => diaBins[b.key] || 0);
+    const maxV = Math.max(...vals, 1);
+
+    const W = 380, H = 148, padL = 12, padR = 12, padT = 22, padB = 26;
+    const chartH = H - padT - padB;
+    const barW = 46;
+    const gap = (W - padL - padR - barW * DIA_BINS.length) / (DIA_BINS.length - 1);
+
+    let barsSvg = `<line x1="${padL}" y1="${padT + chartH}" x2="${W - padR}" y2="${padT + chartH}" stroke="#94a3b8" stroke-width="1"/>`;
+
+    DIA_BINS.forEach((b, i) => {
+      const v = vals[i];
+      const h = (v / maxV) * chartH;
+      const x = padL + i * (barW + gap);
+      const y = padT + chartH - h;
+      const fill = i === 0 ? "#94a3b8" : (i === 1 ? "#43a047" : "#1b5e20");
+
+      barsSvg += `
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${Math.max(1, h).toFixed(1)}" rx="3" fill="${fill}" />
+        <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">${fmt1(v)}</text>
+        <text x="${(x + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="#475569">${b.label}</text>
+      `;
+    });
+
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-height:155px;">${barsSvg}</svg>`;
+  }
+
+  // =========================================================
+  // 写真リサイズ読み込み
+  // =========================================================
+  function resizeImageFile(file, maxEdge) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxEdge || h > maxEdge) {
+            if (w >= h) { h = Math.round(h * (maxEdge / w)); w = maxEdge; }
+            else { w = Math.round(w * (maxEdge / h)); h = maxEdge; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.82));
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderPhotoEditors() {
+    const list = document.getElementById("photo-edit-list");
+    list.innerHTML = "";
+    photos.forEach((p, idx) => {
+      const row = document.createElement("div");
+      row.className = "photo-item-edit";
+      row.innerHTML = `
+        <img src="${p.dataUrl}" alt="thumb">
+        <input type="text" placeholder="写真のキャプション（例：林内通直状況）" value="${escapeAttr(p.caption)}">
+        <button type="button" class="btn-remove-sp">削除</button>
+      `;
+      row.querySelector("input").addEventListener("input", (e) => {
+        photos[idx].caption = e.target.value;
+        if (lastCalcResult) renderPreview(lastCalcResult);
+      });
+      row.querySelector("button").addEventListener("click", () => {
+        photos.splice(idx, 1);
+        renderPhotoEditors();
+        if (lastCalcResult) renderPreview(lastCalcResult);
+      });
+      list.appendChild(row);
+    });
+  }
+
+  // =========================================================
+  // テキストコピー＆CSV出力
+  // =========================================================
+  function buildShareText() {
+    if (!lastCalcResult) return "";
+    const { totals, speciesSummaries } = lastCalcResult;
+    const lines = [
+      `【事前出荷提案のご案内】`,
+      state.to ? `${state.to}` : "",
+      `現場：${state.site || "（未記入）"}`,
+      `施業：${state.workType}（計 ${fmt1(totals.areaHa)} ha）`,
+      `搬出予定：${state.period || "応相談"}`,
+      state.access ? `搬出条件：${state.access}` : "",
+      ``,
+      `■ 予想出材量：合計 ${fmt1(totals.vol)} ㎥（約 ${Math.round(totals.logs).toLocaleString()} 本）`
+    ].filter(Boolean);
+
+    Object.keys(CAT_COLORS).forEach(k => {
+      if (totals.cats[k] > 0.05) {
+        const pct = totals.vol > 0 ? Math.round((totals.cats[k] / totals.vol) * 100) : 0;
+        lines.push(`・${CAT_COLORS[k].label}：${fmt1(totals.cats[k])} ㎥（${pct}%）`);
+      }
+    });
+
+    lines.push(``);
+    lines.push(`■ 末口径級別の見込み`);
+    DIA_BINS.forEach(b => {
+      const v = totals.diaBins[b.key] || 0;
+      if (v > 0.05) lines.push(`・${b.label}：${fmt1(v)} ㎥`);
+    });
+
+    if (state.chkCustom) {
+      lines.push(``);
+      lines.push(`※伐採前のため、採材長・仕分け条件の事前相談が可能です。`);
+    }
+    if (state.from) lines.push(`提案元：${state.from}`);
+    return lines.join("\n");
+  }
+
+  function exportCsv() {
+    if (!lastCalcResult) return;
+    const { totals, speciesSummaries } = lastCalcResult;
+    const rows = [
+      ["事前出荷提案書 出材予測明細"],
+      ["現場名", state.site, "施業区分", state.workType, "搬出予定", state.period],
+      [],
+      ["樹種・区分", "面積(ha)", "製材用材(m3)", "合板・小径(m3)", "広葉樹用材(m3)", "原木・薪(m3)", "チップ・バイオ(m3)", "合計(m3)"]
+    ];
+
+    speciesSummaries.forEach(s => {
+      rows.push([
+        s.label,
+        fmt1(s.areaHa),
+        fmt1(s.cats.sawmill),
+        fmt1(s.cats.plywood),
+        fmt1(s.cats.broad_timber),
+        fmt1(s.cats.broad_log),
+        fmt1(s.cats.chip),
+        fmt1(s.total)
+      ]);
+    });
+    rows.push([
+      "合計",
+      fmt1(totals.areaHa),
+      fmt1(totals.cats.sawmill),
+      fmt1(totals.cats.plywood),
+      fmt1(totals.cats.broad_timber),
+      fmt1(totals.cats.broad_log),
+      fmt1(totals.cats.chip),
+      fmt1(totals.vol)
+    ]);
+
+    rows.push([]);
+    rows.push(["末口径級", "予想出材量(m3)"]);
+    DIA_BINS.forEach(b => {
+      rows.push([b.label, fmt1(totals.diaBins[b.key] || 0)]);
+    });
+
+    const csv = "\uFEFF" + rows.map(r => r.map(c => `"${String(c == null ? "" : c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    const now = new Date();
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+    a.href = URL.createObjectURL(blob);
+    a.download = `shipment_proposal_${ymd}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast("明細CSVを出力しました");
+  }
+
+  // =========================================================
+  // 共通ユーティリティ＆イベント配線
+  // =========================================================
+  function fmt1(n) {
+    return (Math.round((Number(n) || 0) * 10) / 10).toFixed(1);
+  }
+
+  function fmtDash(n) {
+    return (Number(n) || 0) >= 0.05 ? fmt1(n) : "—";
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, s => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[s]);
+  }
+
+  function escapeAttr(str) {
+    return String(str || "").replace(/"/g, "&quot;");
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  function updateAll() {
+    saveState();
+    lastCalcResult = calculateProposal();
+    renderPreview(lastCalcResult);
+  }
+
+  function bindEvents() {
+    const textMap = {
+      "in-to": "to",
+      "in-from": "from",
+      "in-site": "site",
+      "in-work-type": "workType",
+      "in-period": "period",
+      "in-access": "access",
+      "in-notes": "notes"
+    };
+    Object.keys(textMap).forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", () => {
+        state[textMap[id]] = el.value;
+        updateAll();
+      });
+    });
+
+    const chkMap = {
+      "chk-legal": "chkLegal",
+      "chk-cert": "chkCert",
+      "chk-reforest": "chkReforest",
+      "chk-direct": "chkDirect",
+      "chk-custom": "chkCustom"
+    };
+    Object.keys(chkMap).forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener("change", () => {
+        state[chkMap[id]] = el.checked;
+        updateAll();
+      });
+    });
+
+    document.getElementById("in-length-preset").addEventListener("change", (e) => {
+      state.lengthPreset = e.target.value;
+      updateAll();
+    });
+
+    const numMap = {
+      "in-saw-dia": "sawDia",
+      "in-ply-dia": "plyDia",
+      "in-broad-dia": "broadDia",
+      "in-chip-dia": "chipDia"
+    };
+    Object.keys(numMap).forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", () => {
+        state[numMap[id]] = parseFloat(el.value) || 0;
+        updateAll();
+      });
+    });
+
+    document.getElementById("chk-show-rev").addEventListener("change", (e) => {
+      state.showRev = e.target.checked;
+      toggleRevenueInputsUI();
+      updateAll();
+    });
+
+    document.getElementById("chk-print-rev").addEventListener("change", (e) => {
+      state.printRev = e.target.checked;
+      updateAll();
+    });
+
+    const priceMap = {
+      "price-saw": "sawmill",
+      "price-ply": "plywood",
+      "price-broad": "broad_timber",
+      "price-log": "broad_log",
+      "price-chip": "chip"
+    };
+    Object.keys(priceMap).forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", () => {
+        state.prices[priceMap[id]] = parseFloat(el.value) || 0;
+        updateAll();
+      });
+    });
+
+    document.getElementById("btn-add-species").addEventListener("click", () => {
+      state.speciesList.push({
+        id: nextId++,
+        species: "hinoki",
+        mode: "avg",
+        areaHa: 1.0,
+        avgDbh: 24,
+        avgHeight: 19,
+        density: 800,
+        harvestRate: 100,
+        yieldRate: 78,
+        logRatio: 0,
+        plotAreaHa: 1.0,
+        dbhRows: cloneRows(DEFAULT_DBH_ROWS)
+      });
+      renderSpeciesEditor();
+      updateAll();
+    });
+
+    document.getElementById("in-photos").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (let i = 0; i < files.length; i++) {
+        if (photos.length >= 3) break;
+        try {
+          const dataUrl = await resizeImageFile(files[i], 800);
+          photos.push({ dataUrl, caption: `現場写真 ${photos.length + 1}` });
+        } catch (err) {}
+      }
+      e.target.value = "";
+      renderPhotoEditors();
+      if (lastCalcResult) renderPreview(lastCalcResult);
+    });
+
+    document.getElementById("btn-sample-conifer").addEventListener("click", () => {
+      state = createDefaultState("conifer");
+      syncStaticInputsFromState();
+      renderSpeciesEditor();
+      updateAll();
+      showToast("スギ主伐サンプルを読み込みました");
+    });
+
+    document.getElementById("btn-sample-mixed").addEventListener("click", () => {
+      state = createDefaultState("mixed");
+      syncStaticInputsFromState();
+      renderSpeciesEditor();
+      updateAll();
+      showToast("針広混交サンプルを読み込みました");
+    });
+
+    document.getElementById("btn-reset-all").addEventListener("click", () => {
+      if (!confirm("入力内容を初期状態に戻しますか？")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      photos = [];
+      state = createDefaultState("conifer");
+      syncStaticInputsFromState();
+      renderSpeciesEditor();
+      renderPhotoEditors();
+      updateAll();
+      showToast("入力内容を初期化しました");
+    });
+
+    document.getElementById("btn-print").addEventListener("click", () => {
+      if (typeof gtag === "function") gtag("event", "print_shipment_proposal");
+      window.print();
+    });
+
+    document.getElementById("btn-copy-text").addEventListener("click", async () => {
+      const text = buildShareText();
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("メール・LINE用テキストをコピーしました");
+      } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast("メール・LINE用テキストをコピーしました");
+      }
+    });
+
+    document.getElementById("btn-export-csv").addEventListener("click", exportCsv);
+
+    document.getElementById("btn-mobile-jump").addEventListener("click", () => {
+      document.getElementById("preview-pane").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  // 初期化
+  loadState();
+  syncStaticInputsFromState();
+  renderSpeciesEditor();
+  bindEvents();
+  updateAll();
+})();
+</script>
+</body>
+</html>
